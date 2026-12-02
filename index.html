@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Cj custom v3 — Inventario y Ventas</title>
+<title>Cj custom v4 — Inventario y Ventas</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#6d28d9" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -149,7 +149,7 @@ textarea.form-input{resize:vertical;min-height:58px}
     <div class="brand">
       <div class="brand-badge">CJ</div>
       <div>
-        <h1>Cj custom <span class="ver">v3</span></h1>
+        <h1>Cj custom <span class="ver">v4</span></h1>
         <p>Inventario alfabético, cálculo con ganancia, lista de pedidos y ventas</p>
       </div>
     </div>
@@ -172,7 +172,7 @@ textarea.form-input{resize:vertical;min-height:58px}
     <div class="stat-card"><div class="stat-label">Por Agotarse (≤ 3)</div><div class="stat-value" style="color:var(--warn)" id="statLowStock">0</div><div class="stat-sub">Quedan 1 a 3 unidades</div></div>
     <div class="stat-card"><div class="stat-label">Agotados (0)</div><div class="stat-value" style="color:var(--danger)" id="statOutStock">0</div><div class="stat-sub">Sin disponibilidad</div></div>
     <div class="stat-card"><div class="stat-label">Ventas sin cerrar</div><div class="stat-value" style="color:var(--success)" id="statSalesCount">0</div><div class="stat-sub" id="statSalesTotal">$0.00 / Bs 0,00</div></div>
-    <div class="stat-card"><div class="stat-label">Total cerrado</div><div class="stat-value" style="color:var(--accent)" id="statClosedUsd">$0.00</div><div class="stat-sub" id="statClosedSub">0 cierres / Bs 0,00</div></div>
+    <div class="stat-card"><div class="stat-label">Total cerrado</div><div class="stat-value" style="color:var(--accent)" id="statClosedUsd">$0.00</div><div class="stat-sub" id="statClosedSub">0 cierre(s) / Bs 0,00</div></div>
   </section>
 
   <div class="main-grid">
@@ -245,10 +245,22 @@ textarea.form-input{resize:vertical;min-height:58px}
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Cierres del día</h2>
+          <h2 class="card-title">Cierre del día</h2>
           <span style="font-size:.78rem;color:var(--muted)">Historial por día</span>
         </div>
         <div id="closuresList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Historial de ventas</h2>
+          <span style="font-size:.78rem;color:var(--muted)">Todas las ventas, de cualquier día</span>
+        </div>
+        <div class="preview-bar" id="allSalesSummary"></div>
+        <div style="margin-bottom:12px">
+          <input type="search" id="historySearch" class="search-input" placeholder="Buscar por cliente o producto..." aria-label="Buscar en el historial de ventas" />
+        </div>
+        <div class="product-list" id="allSalesList"></div>
       </div>
     </div>
   </div>
@@ -463,6 +475,7 @@ let state = {
   sales: initialSales,
   closures: initialClosures,
   openClosures: new Set(),
+  historyQuery: "",
   cart: initialCart,
   usdRate: savedRate >= 0 ? savedRate : 45.00,
   margin: savedMargin >= 0 ? savedMargin : 35,
@@ -769,7 +782,8 @@ function deleteSale(saleId) {
   saveState();
   renderStats();
   renderSalesHistory();
-  showToast("Venta eliminada del historial");
+  renderAllSales();
+  showToast("Venta eliminada");
 }
 
 function clearAllSales() {
@@ -793,7 +807,8 @@ function clearAllSales() {
   saveState();
   renderStats();
   renderSalesHistory();
-  showToast("Historial de ventas borrado");
+  renderAllSales();
+  showToast("Ventas sin cerrar borradas");
 }
 
 function summarizeSales(sales) {
@@ -854,7 +869,8 @@ function confirmCloseDay() {
   renderStats();
   renderSalesHistory();
   renderClosures();
-  showToast(`Cierre #${num} guardado`);
+  renderAllSales();
+  showToast(`Cierre del día #${num} guardado`);
 }
 
 let pendingDeleteClosureId = null;
@@ -863,7 +879,7 @@ let pendingDeleteClosureTimer = null;
 function renderClosures() {
   const el = document.getElementById("closuresList");
   if (state.closures.length === 0) {
-    el.innerHTML = `<div class="empty-state">Aún no hay cierres. Al terminar el día pulsa "📅 Cierre del día".</div>`;
+    el.innerHTML = `<div class="empty-state">Aún no hay ningún cierre del día. Al terminar el día pulsa "📅 Cierre del día".</div>`;
     return;
   }
   el.innerHTML = state.closures.map(c => {
@@ -915,7 +931,66 @@ function deleteClosure(id) {
   saveState();
   renderStats();
   renderClosures();
+  renderAllSales();
   showToast("Cierre eliminado");
+}
+
+function getAllSales() {
+  const all = [];
+  for (const s of state.sales) all.push({ sale: s, label: "Sin cerrar", closed: false });
+  for (const c of state.closures) {
+    for (const s of c.sales) all.push({ sale: s, label: `Cierre #${c.num}`, closed: true });
+  }
+  // Más recientes primero; las ventas sin fecha guardada conservan su orden
+  return all
+    .map((x, i) => ({ ...x, i }))
+    .sort((a, b) => (safeNumber(b.sale.ts, 0) - safeNumber(a.sale.ts, 0)) || (a.i - b.i));
+}
+
+function renderAllSales() {
+  const listEl = document.getElementById("allSalesList");
+  const summaryEl = document.getElementById("allSalesSummary");
+  const all = getAllSales();
+
+  const totalUsd = all.reduce((a, x) => a + safeNumber(x.sale.totalUsd, 0), 0);
+  const totalVes = all.reduce((a, x) => a + safeNumber(x.sale.totalUsd, 0) * safeNumber(x.sale.rateUsed, state.usdRate), 0);
+  const units = all.reduce((a, x) => a + (x.sale.items || []).reduce((b, i) => b + safeInt(i.qty, 0), 0), 0);
+  summaryEl.innerHTML = `
+    <span><strong>${all.length}</strong> venta(s) · ${units} unidad(es)</span>
+    <span>Total: <strong>${formatUsd(totalUsd)}</strong> · <strong>${formatBs(totalVes)}</strong></span>`;
+
+  const q = state.historyQuery.trim().toLowerCase();
+  const rows = !q ? all : all.filter(x => {
+    const text = [x.sale.client || "", x.label, ...(x.sale.items || []).map(i => i.name)].join(" ").toLowerCase();
+    return text.includes(q);
+  });
+
+  if (rows.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${all.length === 0 ? "Aún no hay ventas registradas." : "No hay ventas que coincidan con la búsqueda."}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = rows.map(x => {
+    const s = x.sale;
+    const itemsText = (s.items || []).map(i => `${safeInt(i.qty, 0)}x ${escapeHtml(i.name)} (${formatUsd(i.subtotalUsd)})`).join(", ");
+    const rate = safeNumber(s.rateUsed, state.usdRate);
+    const ves = safeNumber(s.totalUsd, 0) * rate;
+    return `
+      <div class="sale-card" style="margin-bottom:0">
+        <div class="sale-top">
+          <strong style="font-size:.9rem">${escapeHtml(s.client || "Cliente mostrador")}</strong>
+          <span class="sale-date">${escapeHtml(s.date || "")}</span>
+        </div>
+        <div class="sale-items">${itemsText}</div>
+        <div class="sale-bottom">
+          <div>
+            <span style="color:var(--success)">${formatUsd(s.totalUsd)}</span>
+            <span style="color:var(--muted);font-weight:500"> · ${formatBs(ves)}</span>
+          </div>
+          <span class="badge ${x.closed ? "badge-ok" : "badge-low"}">${escapeHtml(x.label)}</span>
+        </div>
+      </div>`;
+  }).join("");
 }
 
 function deleteProduct(productId) {
@@ -969,6 +1044,7 @@ function renderAll() {
   renderCart();
   renderSalesHistory();
   renderClosures();
+  renderAllSales();
 }
 
 document.getElementById("darkModeBtn").addEventListener("click", () => {
@@ -1110,6 +1186,11 @@ document.getElementById("clearCartBtn").addEventListener("click", () => {
 
 document.getElementById("markSoldBtn").addEventListener("click", markOrderAsSold);
 document.getElementById("clearAllSalesBtn").addEventListener("click", clearAllSales);
+
+document.getElementById("historySearch").addEventListener("input", (e) => {
+  state.historyQuery = e.target.value;
+  renderAllSales();
+});
 
 document.getElementById("closeDayBtn").addEventListener("click", openCloseDayModal);
 document.getElementById("cancelCloseDayBtn").addEventListener("click", closeCloseDayModal);
