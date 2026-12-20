@@ -1,0 +1,30 @@
+{
+  "name": "cj-custom",
+  "version": "5.0.0",
+  "description": "Cj custom - Inventario y ventas",
+  "main": "main.js",
+  "author": "Cj custom",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.cjcustom.app",
+    "productName": "Cj custom",
+    "files": ["main.js", "index.html", "manifest.webmanifest", "sw.js", "icons/**/*"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "icons/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}

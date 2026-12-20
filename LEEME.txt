@@ -1,0 +1,14 @@
+Cj custom v5
+
+OPCION A - Instalar desde el navegador (la mas facil)
+1. Abre el enlace de GitHub Pages en Chrome o Edge.
+2. Pulsa el boton "Instalar en PC" de la app, o el icono de instalar en la barra de direcciones.
+
+OPCION B - Instalador .exe de Windows (se crea solo en GitHub)
+1. Sube todo el contenido de esta carpeta a tu repositorio (incluida la carpeta .github).
+2. En GitHub entra a la pestana Actions y espera a que termine "Crear app de Windows" (unos 3-5 minutos).
+3. Abre esa ejecucion, baja hasta Artifacts y descarga Cj-custom-Windows.
+4. Descomprime y ejecuta el instalador .exe.
+
+OPCION C - Sin internet y sin instalar
+Abre el archivo index.html con doble clic. Funciona en tu navegador.
