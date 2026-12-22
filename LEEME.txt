@@ -1,4 +1,4 @@
-Cj custom v5
+Cj custom v6
 
 OPCION A - Instalar desde el navegador (la mas facil)
 1. Abre el enlace de GitHub Pages en Chrome o Edge.
